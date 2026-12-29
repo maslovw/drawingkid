@@ -276,7 +276,12 @@ export class DrawingDocument extends EventTarget {
   }
 
   async serialize() {
-    this.baseBlob ??= await canvasToBlob(this.base);
+    // A stroke can be baked into the base or a new page started while the PNG is encoding.
+    while (!this.baseBlob) {
+      const version = this.version;
+      const blob = await canvasToBlob(this.base);
+      if (this.version === version) this.baseBlob = blob;
+    }
     const used = new Set(
       [...this.ops, ...this.redoStack].filter((op) => op.type === 'background').map((op) => op.imageId),
     );
@@ -289,8 +294,8 @@ export class DrawingDocument extends EventTarget {
       base: this.baseBlob,
       baseDirty: this.baseDirty,
       baseBackground: this.baseBackground,
-      ops: this.ops,
-      redo: this.redoStack,
+      ops: this.ops.slice(),
+      redo: this.redoStack.slice(),
       images: Object.fromEntries([...used].map((id) => [id, this.images.get(id).blob])),
       guides: Object.fromEntries(
         [...used].filter((id) => this.images.get(id).guide).map((id) => [id, this.images.get(id).guide.blob]),

@@ -67,6 +67,19 @@ restored.doc.undo();
 if (restoreReplays) throw new Error('recent undo after reload replayed operations');
 checkReplay(restored.doc, 'reload undo');
 
+// The 51st stroke moves the first stroke into the base while the PNG is encoding.
+const baking = makeDoc().doc;
+baking.commit(stroke(20));
+for (let i = 1; i < 50; i++) baking.commit(stroke(50));
+const saving = baking.serialize();
+baking.commit(stroke(70));
+const reopened = makeDoc().doc;
+await reopened.restore(await saving);
+equal(pixels(baking.drawCtx), pixels(reopened.drawCtx), 'save during bake');
+const snapshot = await baking.serialize();
+baking.undo();
+if (snapshot.ops.length !== 50 || snapshot.redo.length) throw new Error('undo changed saved history');
+
 // Undo past the memory window may replay, but must still match exact pixels.
 const many = makeDoc(64, 48).doc;
 for (let i = 0; i < 15; i++) many.commit(stroke(5 + i * 3, i % 2 ? '#222222' : '#eeeeee'));
